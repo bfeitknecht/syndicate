@@ -86,28 +86,28 @@ typst eval --in blog.typ 'query(<feed>).first().value' | jq -j . > feed.xml
 #import "@preview/syndicate:0.1.0": xml, atom, rss, sitemap, rfc3339, rfc2822
 ```
 
-| Definition | Description |
-| --- | --- |
-| `atom.feed(..)` | An Atom 1.0 feed (RFC 4287). |
-| `atom.entry(title, ..)` | An entry of an Atom feed. |
-| `atom.author(name, ..)` | A person, with an optional email and URI. You can also use a string. |
-| `atom.tag-uri(authority, date, specific)` | A permanent `tag:` URI (RFC 4151) for identifiers. |
-| `rss.feed(..)` | An RSS 2.0 feed. |
-| `rss.item(title, ..)` | An item of an RSS feed. |
-| `rss.enclosure(url, length: .., type: ..)` | A media attachment, for example a podcast episode. |
-| `sitemap.urlset(..urls)` | A sitemap. |
-| `sitemap.url(loc, ..)` | A page of a sitemap, with `lastmod`, `changefreq`, `priority` and translations. |
-| `sitemap.index(..sitemaps)` | A sitemap index, which lists more than one sitemap. |
-| `xml.encode(root, ..)` | Serializes a tree of nodes to XML. |
-| `xml.decode(source)` | Parses XML from a string, bytes or `path(..)` into a tree of nodes. |
-| `xml.element(tag, ..)` | An element node. You can use it instead of a dictionary. |
-| `xml.comment(body)` | A comment node. |
-| `xml.cdata(body)` | A CDATA section. |
-| `xml.pi(target, data)` | A processing instruction. |
-| `xml.raw(body)` | Markup that is already serialized. `xml.encode` does not change it. |
-| `xml.escape(text)` | Escapes text for XML. |
-| `rfc3339(dt, tz: ..)` | Formats a date for Atom feeds and sitemaps. |
-| `rfc2822(dt, tz: ..)` | Formats a date for RSS feeds. |
+| Definition                                 | Description                                                                     |
+| ------------------------------------------ | ------------------------------------------------------------------------------- |
+| `atom.feed(..)`                            | An Atom 1.0 feed (RFC 4287).                                                    |
+| `atom.entry(title, ..)`                    | An entry of an Atom feed.                                                       |
+| `atom.author(name, ..)`                    | A person, with an optional email and URI. You can also use a string.            |
+| `atom.tag-uri(authority, date, specific)`  | A permanent `tag:` URI (RFC 4151) for identifiers.                              |
+| `rss.feed(..)`                             | An RSS 2.0 feed.                                                                |
+| `rss.item(title, ..)`                      | An item of an RSS feed.                                                         |
+| `rss.enclosure(url, length: .., type: ..)` | A media attachment, for example a podcast episode.                              |
+| `sitemap.urlset(..urls)`                   | A sitemap.                                                                      |
+| `sitemap.url(loc, ..)`                     | A page of a sitemap, with `lastmod`, `changefreq`, `priority` and translations. |
+| `sitemap.index(..sitemaps)`                | A sitemap index, which lists more than one sitemap.                             |
+| `xml.encode(root, ..)`                     | Serializes a tree of nodes to XML.                                              |
+| `xml.decode(source)`                       | Parses XML from a string, bytes or `path(..)` into a tree of nodes.             |
+| `xml.element(tag, ..)`                     | An element node. You can use it instead of a dictionary.                        |
+| `xml.comment(body)`                        | A comment node.                                                                 |
+| `xml.cdata(body)`                          | A CDATA section.                                                                |
+| `xml.pi(target, data)`                     | A processing instruction.                                                       |
+| `xml.raw(body)`                            | Markup that is already serialized. `xml.encode` does not change it.             |
+| `xml.escape(text)`                         | Escapes text for XML.                                                           |
+| `rfc3339(dt, tz: ..)`                      | Formats a date for Atom feeds and sitemaps.                                     |
+| `rfc2822(dt, tz: ..)`                      | Formats a date for RSS feeds.                                                   |
 
 These rules apply to all functions:
 
