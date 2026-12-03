@@ -9,21 +9,21 @@ You need these tools:
 
 ## Recipes
 
-| Recipe | Description |
-| --- | --- |
-| `just` | Show the list of recipes. |
-| `just check` | Do all the checks that CI does. |
-| `just test` | Run the tests and compile the README examples. |
+| Recipe               | Description                                                                          |
+| -------------------- | ------------------------------------------------------------------------------------ |
+| `just`               | Show the list of recipes.                                                            |
+| `just check`         | Do all the checks that CI does.                                                      |
+| `just test`          | Run the tests and compile the README examples.                                       |
 | `just test --update` | Write `tests/ref/*.xml` again, then run the tests. Examine the diff after this step. |
-| `just fmt` | Format all Typst files. |
-| `just fmt --check` | Show the Typst files with a bad format, and fail if there are such files. |
-| `just spell` | Find spelling errors. |
-| `just manual` | Compile `docs/manual.pdf`. |
-| `just package` | Put the package files into `dist/syndicate/<version>`. |
-| `just install` | Install the package on this computer as `@local/syndicate:<version>`. |
-| `just uninstall` | Remove the package from this computer. |
-| `just clean` | Remove the files that the recipes make. |
-| `just release X.Y.Z` | Release version X.Y.Z. Refer to [Releases](#releases). |
+| `just fmt`           | Format all Typst files.                                                              |
+| `just fmt --check`   | Show the Typst files with a bad format, and fail if there are such files.            |
+| `just spell`         | Find spelling errors.                                                                |
+| `just manual`        | Compile `docs/manual.pdf`.                                                           |
+| `just package`       | Put the package files into `dist/syndicate/<version>`.                               |
+| `just install`       | Install the package on this computer as `@local/syndicate:<version>`.                |
+| `just uninstall`     | Remove the package from this computer.                                               |
+| `just clean`         | Remove the files that the recipes make.                                              |
+| `just release X.Y.Z` | Release version X.Y.Z. Refer to [Releases](#releases).                               |
 
 To use a different Typst compiler, set `TYPST`, for example `TYPST=~/typst-0.15.0 just test`.
 To use a different typstyle, set `TYPSTYLE`.
