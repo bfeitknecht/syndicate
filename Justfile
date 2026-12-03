@@ -3,9 +3,7 @@
 # To use a different Typst compiler, set the TYPST environment variable.
 
 typst := env("TYPST", "typst")
-typstyle := env("TYPSTYLE", "typstyle")
 version := `sed -n 's/^version = "\(.*\)"/\1/p' typst.toml`
-sources := "lib.typ src/*.typ tests/*.typ tests/*/*.typ docs/*.typ"
 refs := "atom rss sitemap"
 local := data_directory() / "typst/packages/local/syndicate" / version
 
@@ -84,9 +82,9 @@ test *flags:
 
     exit $failed
 
-# Format all Typst files with typstyle. Use `--check` to only show the files with a bad format
+# Format every file (treefmt.toml). Use `--check` to only show the files with a bad format
 fmt *flags:
-    {{ typstyle }} -l 100 {{ if flags == "--check" { "--check" } else if flags == "" { "-i" } else { error("unknown flag `" + flags + "`, expected `--check`") } }} {{ sources }}
+    treefmt {{ if flags == "--check" { "--ci" } else { flags } }}
 
 # Find spelling errors with typos
 spell:
