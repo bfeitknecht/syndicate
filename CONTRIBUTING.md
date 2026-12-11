@@ -1,32 +1,36 @@
 # Contributing
 
-You need these tools:
+The flake (`flake.nix`) gives the tools. Run `nix develop`, or let direnv load `.envrc`. The
+tools are:
 
 - [Typst](https://typst.app) 0.15
 - [just](https://just.systems)
-- [typstyle](https://github.com/typstyle-rs/typstyle) 0.15.1
+- [treefmt](https://github.com/numtide/treefmt) with typstyle, nixfmt, prettier and taplo
 - [typos](https://github.com/crate-ci/typos)
+- [jq](https://github.com/jqlang/jq)
 
 ## Recipes
 
-| Recipe               | Description                                                                          |
-| -------------------- | ------------------------------------------------------------------------------------ |
-| `just`               | Show the list of recipes.                                                            |
-| `just check`         | Do all the checks that CI does.                                                      |
-| `just test`          | Run the tests and compile the README examples.                                       |
-| `just test --update` | Write `tests/ref/*.xml` again, then run the tests. Examine the diff after this step. |
-| `just fmt`           | Format all Typst files.                                                              |
-| `just fmt --check`   | Show the Typst files with a bad format, and fail if there are such files.            |
-| `just spell`         | Find spelling errors.                                                                |
-| `just manual`        | Compile `docs/manual.pdf`.                                                           |
-| `just package`       | Put the package files into `dist/syndicate/<version>`.                               |
-| `just install`       | Install the package on this computer as `@local/syndicate:<version>`.                |
-| `just uninstall`     | Remove the package from this computer.                                               |
-| `just clean`         | Remove the files that the recipes make.                                              |
-| `just release X.Y.Z` | Release version X.Y.Z. Refer to [Releases](#releases).                               |
+The recipes are in `justfile`.
+
+| Recipe                       | Description                                                                          |
+| ---------------------------- | ------------------------------------------------------------------------------------ |
+| `just`                       | Show the list of recipes.                                                            |
+| `just check`                 | Run every check that CI runs. The recipe does not change files.                      |
+| `just test`                  | Run the tests and compile the README examples.                                       |
+| `just test --update`         | Write `tests/ref/*.xml` again, then run the tests. Examine the diff after this step. |
+| `just fmt`                   | Format every file (`treefmt.toml`).                                                  |
+| `just fmt --check`           | Show the files with a bad format, and fail if there are such files.                  |
+| `just spell`                 | Find spelling errors.                                                                |
+| `just manual`                | Compile `docs/manual.pdf`.                                                           |
+| `just package`               | Put the package files into `dist/syndicate/<version>`.                               |
+| `just install`               | Install the package on this computer as `@local/syndicate:<version>`.                |
+| `just uninstall`             | Remove the package from this computer.                                               |
+| `just clean`                 | Remove the files that the recipes make.                                              |
+| `just release X.Y.Z`         | Release version X.Y.Z. Refer to [Releases](#releases).                               |
+| `just release X.Y.Z --check` | Do only the checks of the release. The recipe does not change files.                 |
 
 To use a different Typst compiler, set `TYPST`, for example `TYPST=~/typst-0.15.0 just test`.
-To use a different typstyle, set `TYPSTYLE`.
 
 ## Tests
 
@@ -74,16 +78,17 @@ Do these steps one time in the settings of the GitHub repository:
 ### Procedure
 
 1. Write the release notes below the heading `## Unreleased` in `CHANGELOG.md`.
-2. Merge all changes into `main`.
-3. On `main`, run `just release X.Y.Z`.
+2. Merge all changes into `master`.
+3. On `master`, run `just release X.Y.Z --check`. This step does only the checks.
+4. On `master`, run `just release X.Y.Z`.
 
 The recipe does these steps:
 
-1. It makes sure that the version is correct, the working tree is clean and `main` is equal to
-   `origin/main`.
+1. It makes sure that the version is correct, the working tree is clean and `master` is equal to
+   its upstream branch.
 2. It writes the new version into `typst.toml`, the README, `docs/manual.typ` and
    `CHANGELOG.md`.
-3. It runs `just check`, which also compiles the manual again.
+3. It runs `just check` and compiles the manual again (`just manual`).
 4. It commits the changes, adds the tag `vX.Y.Z` and pushes the commit and the tag.
 
 The tag starts the release workflow (`.github/workflows/release.yaml`). The workflow does these
