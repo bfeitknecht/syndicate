@@ -46,9 +46,12 @@
           packages = [
             (treefmt pkgs)
             pkgs.typst
-            pkgs.typos
-            pkgs.jq
             pkgs.just
+            pkgs.typos
+            # `just submit`
+            pkgs.gh
+            # `just test`: the typst eval check of the manual
+            pkgs.jq
           ];
         };
       });
