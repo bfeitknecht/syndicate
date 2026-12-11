@@ -9,14 +9,6 @@ repository = "https://github.com/bfeitknecht/syndicate"
 keywords = ["xml", "atom", "rss", "sitemap", "feed", "syndication", "blog"]
 categories = ["integration", "scripting", "utility"]
 compiler = "0.15.0"
-exclude = [
-  ".github",
-  "docs",
-  "tests",
-  ".typos.toml",
-  "CONTRIBUTING.md",
-  "justfile",
-]
 
 # A leading `_` marks a private name. The rest of the name is kebab-case.
 [tool.package-check.lints]

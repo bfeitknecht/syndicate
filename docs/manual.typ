@@ -1,4 +1,4 @@
-// The syndicate manual. To compile it, run `just manual`.
+// The syndicate manual. To compile it, run `just doc`.
 
 #import "@preview/tidy:0.4.3"
 #import "/lib.typ": atom, rfc2822, rfc3339, rss, sitemap, xml
