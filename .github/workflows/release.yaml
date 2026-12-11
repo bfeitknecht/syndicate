@@ -1,14 +1,12 @@
 # Publishes a release when `just release` pushes a tag `v<version>`.
 #
 # Necessary configuration in the repository settings:
-# - Secret UNIVERSE_TOKEN: a personal access token with push access to UNIVERSE_REPO.
-#   * Classic token (`public_repo` scope): pushes the release branch and opens the PR.
-#   * Fine-grained token (`Contents: read and write` on your packages fork): pushes the
-#     branch. Because fine-grained tokens cannot access external repositories, the
-#     workflow provides a link to open the pull request manually.
-# - Variable UNIVERSE_SUBMIT: set to 'true' to enable the Typst Universe pull
-#   request. When unset, the workflow publishes the GitHub release and skips
-#   the pull request.
+# - Secret UNIVERSE_TOKEN: a token with `Contents: read and write` on UNIVERSE_REPO.
+#   It pushes the submission branch. The workflow does not open the pull request to
+#   typst/packages: an agent or the owner opens it by hand. The job summary gives the
+#   command.
+# - Variable UNIVERSE_SUBMIT: set to 'true' to push the submission branch. When
+#   unset, the workflow publishes the GitHub release only.
 # - Variable UNIVERSE_REPO (optional): the fork of typst/packages that receives
 #   the release branch. The default is `<repository owner>/packages`.
 
@@ -96,7 +94,7 @@ jobs:
           fi
 
   universe-pr:
-    name: Open Typst Universe PR
+    name: Push the Typst Universe branch
     needs: github-release
     runs-on: ubuntu-latest
     if: ${{ vars.UNIVERSE_SUBMIT == 'true' }}
@@ -119,7 +117,7 @@ jobs:
           GH_TOKEN: ${{ secrets.UNIVERSE_TOKEN }}
         run: |
           if [ -z "$GH_TOKEN" ]; then
-            echo "::error::Missing UNIVERSE_TOKEN secret. Add a token with push access to ${UNIVERSE_REPO} and pull request access to ${UPSTREAM_REPO}."
+            echo "::error::Missing UNIVERSE_TOKEN secret. Add a token with push access to ${UNIVERSE_REPO}. The token does not need access to ${UPSTREAM_REPO}."
             exit 1
           fi
 
@@ -155,41 +153,45 @@ jobs:
             found
           ' CHANGELOG.md > "$RUNNER_TEMP/notes.md"
 
-      - name: Push branch to fork and open pull request
+      - name: Push the submission branch to the fork
         env:
           GH_TOKEN: ${{ secrets.UNIVERSE_TOKEN }}
           TAG: ${{ inputs.tag || github.ref_name }}
         run: |
-          set -euo pipefail
-          branch="${PKG_NAME}-${PKG_VER}"
+          set -eu
+          ver="${PKG_VER}"
+          branch="${PKG_NAME}-${ver}"
           fork_owner="${UNIVERSE_SLUG%%/*}"
+          staged="$GITHUB_WORKSPACE/dist/${PKG_NAME}/${ver}"
 
-          # Make the fork equal to typst/packages.
+          # The workflow does not sync the fork and does not open the pull request.
+          # A sync needs the `workflow` token scope, and the `typst` org refuses pull
+          # requests from a token. The branch starts at the last upstream commit that
+          # the fork has, so the pull request holds only this package.
           if ! gh repo view "$UNIVERSE_SLUG" >/dev/null 2>&1; then
             gh repo fork "$UPSTREAM_REPO" --clone=false --default-branch-only
           fi
-          gh repo sync "$UNIVERSE_SLUG" --source "$UPSTREAM_REPO" --branch main
+          base="$(gh api "repos/${UPSTREAM_REPO}/compare/main...${fork_owner}:${UNIVERSE_SLUG#*/}:main" --jq .merge_base_commit.sha)"
 
-          # Get only the directory of this package from the fork.
-          git clone --quiet --depth 1 --filter=blob:none --sparse \
-            "https://x-access-token:${GH_TOKEN}@${UNIVERSE_HOST}/${UNIVERSE_SLUG}.git" "$RUNNER_TEMP/packages"
+          git init --quiet "$RUNNER_TEMP/packages"
           cd "$RUNNER_TEMP/packages"
+          git remote add fork "https://x-access-token:${GH_TOKEN}@${UNIVERSE_HOST}/${UNIVERSE_SLUG}.git"
           git sparse-checkout set "packages/preview/${PKG_NAME}"
+          git fetch --quiet --depth 1 --filter=blob:none fork "$base"
+          git switch --quiet --create "$branch" FETCH_HEAD
           if [ -d "packages/preview/${PKG_NAME}" ]; then kind=update; else kind=new; fi
 
-          # Add the package and push the branch.
+          rm -rf "packages/preview/${PKG_NAME}/${ver}"
           mkdir -p "packages/preview/${PKG_NAME}"
-          cp -r "$GITHUB_WORKSPACE/dist/${PKG_NAME}/${PKG_VER}" "packages/preview/${PKG_NAME}/"
-          login=$(gh api user --jq .login)
-          id=$(gh api user --jq .id)
+          cp -R "$staged" "packages/preview/${PKG_NAME}/${ver}"
+          login="$(gh api user --jq .login)"
           git config user.name "$login"
-          git config user.email "$id+$login@users.noreply.github.com"
-          git switch --quiet --create "$branch"
-          git add "packages/preview/${PKG_NAME}"
-          git commit --quiet --message "${PKG_NAME}:${PKG_VER}"
-          git push --quiet --force origin "$branch"
+          git config user.email "$(gh api user --jq .id)+${login}@users.noreply.github.com"
+          git add "packages/preview/${PKG_NAME}/${ver}"
+          git commit --quiet --message "${PKG_NAME}:${ver}"
+          git push --quiet --force fork "HEAD:refs/heads/${branch}"
 
-          # Write the pull request text from the template of typst/packages.
+          # The text of the pull request. An agent or the owner opens it by hand.
           body="$RUNNER_TEMP/body.md"
           if [ "$kind" = new ]; then
             cat > "$body" <<EOF
@@ -214,59 +216,22 @@ jobs:
               cat "$RUNNER_TEMP/notes.md"
             } > "$body"
           fi
-
-          existing=$(gh pr list --repo "$UPSTREAM_REPO" --head "${fork_owner}:${branch}" --state open --json url --jq '.[0].url // empty' 2>/dev/null || true)
-          if [ -n "$existing" ]; then
-            echo "The pull request exists: $existing"
-            {
-              echo "### Typst Universe Pull Request"
-              echo ""
-              echo "A pull request for \`${PKG_NAME}:${PKG_VER}\` already exists: $existing"
-            } >> "$GITHUB_STEP_SUMMARY"
-          else
-            pr_err="$RUNNER_TEMP/pr_err.log"
-            if pr_url=$(gh pr create --repo "$UPSTREAM_REPO" --base main --head "${fork_owner}:${branch}" \
-              --title "${PKG_NAME}:${PKG_VER}" --body-file "$body" 2> "$pr_err"); then
-              echo "Created pull request: $pr_url"
-              {
-                echo "### Typst Universe Pull Request"
-                echo ""
-                echo "Successfully opened pull request: [$pr_url]($pr_url)"
-              } >> "$GITHUB_STEP_SUMMARY"
-            else
-              err_msg=$(cat "$pr_err" 2>/dev/null || echo "")
-              manual_url="https://github.com/${UPSTREAM_REPO}/compare/main...${fork_owner}:${branch}?expand=1"
-              echo "::warning::Automatic PR creation failed (${err_msg})."
-              echo "::warning::This is expected when using a fine-grained PAT (fine-grained tokens cannot create PRs on external repositories)."
-              echo "::warning::The release branch '${branch}' was successfully pushed to ${UNIVERSE_SLUG}."
-              echo "::warning::Open the PR manually at: $manual_url"
-              {
-                echo "### Typst Universe Pull Request"
-                echo ""
-                echo "The release branch \`${branch}\` was pushed to \`${UNIVERSE_SLUG}\`, but automatic PR creation failed:"
-                if [ -n "$err_msg" ]; then
-                  echo ""
-                  echo "> \`$err_msg\`"
-                fi
-                echo ""
-                echo "**Note:** Fine-grained Personal Access Tokens cannot create pull requests on third-party repositories like \`${UPSTREAM_REPO}\`. (To enable automatic PR creation, use a classic PAT with the \`public_repo\` scope)."
-                echo ""
-                echo "#### Open the pull request manually"
-                echo ""
-                echo "👉 **[Click here to open the pull request on ${UPSTREAM_REPO}]($manual_url)**"
-                echo ""
-                echo "<details open><summary><b>Pre-filled Pull Request Content</b></summary>"
-                echo ""
-                echo "**Title:**"
-                echo '```'
-                echo "${PKG_NAME}:${PKG_VER}"
-                echo '```'
-                echo ""
-                echo "**Body:**"
-                echo '```markdown'
-                cat "$body"
-                echo '```'
-                echo "</details>"
-              } >> "$GITHUB_STEP_SUMMARY"
-            fi
-          fi
+          {
+            echo "## Open the Typst Universe pull request"
+            echo
+            echo "The branch \`${branch}\` is on \`${UNIVERSE_SLUG}\` (${kind} package). Open the pull request by hand:"
+            echo
+            echo '```sh'
+            echo "gh pr create --repo ${UPSTREAM_REPO} --base main --head ${fork_owner}:${branch} --title '${PKG_NAME}:${ver}' --body-file body.md"
+            echo '```'
+            echo
+            echo "Or in the browser: https://${UNIVERSE_HOST}/${UPSTREAM_REPO}/compare/main...${fork_owner}:${branch}?expand=1"
+            echo
+            echo "<details open><summary>body.md</summary>"
+            echo
+            echo '```markdown'
+            cat "$body"
+            echo '```'
+            echo "</details>"
+          } >> "$GITHUB_STEP_SUMMARY"
+          echo "Pushed ${branch} to ${UNIVERSE_SLUG}. Open the pull request by hand (see the job summary)."

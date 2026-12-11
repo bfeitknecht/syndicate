@@ -165,4 +165,4 @@ release version *flags:
     git commit --quiet --all --message "Release $new"
     git tag --annotate "v$new" --message "syndicate $new"
     git push --atomic origin HEAD "v$new"
-    echo "release: pushed v$new. The release workflow publishes the GitHub release and can open the pull request to Typst Universe."
+    echo "release: pushed v$new. CI publishes the GitHub release and pushes the Universe branch. Open the pull request by hand (see the job summary)."
