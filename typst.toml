@@ -6,9 +6,9 @@ authors = ["Basil Feitknecht <@bfeitknecht>"]
 license = "MIT"
 description = "Encode XML and generate Atom feeds, RSS feeds and sitemaps"
 repository = "https://github.com/bfeitknecht/syndicate"
+compiler = "0.15.0"
 keywords = ["xml", "atom", "rss", "sitemap", "feed", "syndication", "blog"]
 categories = ["integration", "scripting", "utility"]
-compiler = "0.15.0"
 
 # A leading `_` marks a private name. The rest of the name is kebab-case.
 [tool.package-check.lints]
