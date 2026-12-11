@@ -1,245 +1,107 @@
-# Publishes a release when `just release` pushes a tag `v<version>`.
-#
-# Necessary configuration in the repository settings:
-# - Secret UNIVERSE_TOKEN: a token with `Contents: read and write` on UNIVERSE_REPO.
-#   It pushes the submission branch. The workflow does not open the pull request to
-#   typst/packages: an agent or the owner opens it by hand. The job summary gives the
-#   command.
-# - Variable UNIVERSE_SUBMIT: set to 'true' to push the submission branch. When
-#   unset, the workflow publishes the GitHub release only.
-# - Variable UNIVERSE_REPO (optional): the fork of typst/packages that receives
-#   the release branch. The default is `<repository owner>/packages`.
+# A tag v<version> (`just release`) starts this workflow. It checks the package as
+# typst/packages does and publishes the GitHub Release. It does not submit the package
+# to Typst Universe: `just submit` does that, and the pull request is opened by hand.
 
-name: Release & submit to Typst Universe
+name: Release
 
 on:
   push:
-    tags: ["v*"]
+    tags: ["v*.*.*"]
   workflow_dispatch:
     inputs:
       tag:
-        description: "Existing release tag to submit (for example v0.1.0)"
+        description: The tag to release again, for example v1.2.3
         required: true
         type: string
-
-concurrency:
-  group: release-${{ inputs.tag || github.ref_name }}
-  cancel-in-progress: false
 
 permissions:
   contents: read
 
+env:
+  TAG: ${{ inputs.tag || github.ref_name }}
+
 jobs:
-  github-release:
-    name: Publish GitHub release
+  check:
+    name: Check the package
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ env.TAG }}
+      - uses: cachix/install-nix-action@v32
+
+      - name: Compare the tag with typst.toml
+        id: package
+        run: |
+          set -eu
+          name="$(sed -n 's/^name = "\(.*\)"/\1/p' typst.toml)"
+          version="$(sed -n 's/^version = "\(.*\)"/\1/p' typst.toml)"
+          if [ "$TAG" != "v${version}" ]; then
+            echo "::error::The tag ${TAG} does not agree with version ${version} in typst.toml."
+            exit 1
+          fi
+          echo "name=${name}" >> "$GITHUB_OUTPUT"
+          echo "version=${version}" >> "$GITHUB_OUTPUT"
+
+      - name: Run all checks
+        run: nix develop -c just check
+
+      - name: Make the package
+        run: nix develop -c just package
+
+      # The image of the typst/packages bot: the same check, with nothing to build. The
+      # checker does not download packages. It reads the Typst cache that `just check` filled.
+      - name: Check the package as typst/packages does
+        env:
+          NAME: ${{ steps.package.outputs.name }}
+          VERSION: ${{ steps.package.outputs.version }}
+        run: |
+          docker run --rm -v "$PWD/dist:/data/packages" -v "$HOME/.cache:/cache" -e XDG_CACHE_HOME=/cache \
+            ghcr.io/typst/package-check:0.8.0 \
+            check "packages/preview/${NAME}/${VERSION}"
+
+      - name: Write the release files
+        env:
+          NAME: ${{ steps.package.outputs.name }}
+          VERSION: ${{ steps.package.outputs.version }}
+        run: |
+          set -eu
+          mkdir release
+          nix develop -c just notes > release/notes.md
+          if [ ! -s release/notes.md ]; then
+            echo "::error::CHANGELOG.md has no notes for ${VERSION}."
+            exit 1
+          fi
+          tar -czf "release/${NAME}-${VERSION}.tar.gz" -C "dist/preview/${NAME}/${VERSION}" .
+          cp docs/manual.pdf release/
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: release
+          path: release
+
+  release:
+    name: Publish the GitHub Release
+    needs: check
     runs-on: ubuntu-latest
     permissions:
       contents: write
-    outputs:
-      version: ${{ steps.version.outputs.version }}
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v4
         with:
-          ref: ${{ inputs.tag || github.ref }}
-
-      - uses: typst-community/setup-typst@v5
-        with:
-          typst-version: latest
-
-      - uses: taiki-e/install-action@v2
-        with:
-          tool: just
-
-      - name: Read the version
-        id: version
+          name: release
+          path: release
+      - name: Publish the GitHub Release
         env:
-          TAG: ${{ inputs.tag || github.ref_name }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          # The job has no checkout: gh cannot find the repository in .git.
+          GH_REPO: ${{ github.repository }}
         run: |
-          version=$(sed -n 's/^version = "\(.*\)"/\1/p' typst.toml)
-          if [ "v$version" != "$TAG" ]; then
-            echo "::error::The tag $TAG does not agree with version $version in typst.toml."
-            exit 1
-          fi
-          echo "version=$version" >> "$GITHUB_OUTPUT"
-
-      - name: Run the tests
-        run: just test
-
-      - name: Make the package
-        run: just package
-
-      - name: Write the release notes
-        env:
-          VERSION: ${{ steps.version.outputs.version }}
-        run: |
-          awk -v heading="## $VERSION " '
-            /^## / { if (found) exit }
-            index($0, heading) == 1 { found = 1; next }
-            found
-          ' CHANGELOG.md > "$RUNNER_TEMP/notes.md"
-          cat "$RUNNER_TEMP/notes.md"
-
-      - name: Publish the GitHub release
-        env:
-          GH_TOKEN: ${{ github.token }}
-          TAG: ${{ inputs.tag || github.ref_name }}
-          VERSION: ${{ steps.version.outputs.version }}
-        run: |
+          set -euo pipefail
+          mapfile -t files < <(find release -type f ! -name notes.md)
           if gh release view "$TAG" >/dev/null 2>&1; then
-            gh release upload "$TAG" docs/manual.pdf --clobber
-            gh release edit "$TAG" --notes-file "$RUNNER_TEMP/notes.md"
+            gh release edit "$TAG" --notes-file release/notes.md
+            gh release upload "$TAG" "${files[@]}" --clobber
           else
-            gh release create "$TAG" docs/manual.pdf \
-              --verify-tag --title "syndicate $VERSION" --notes-file "$RUNNER_TEMP/notes.md"
+            gh release create "$TAG" "${files[@]}" --title "$TAG" --notes-file release/notes.md --verify-tag
           fi
-
-  universe-pr:
-    name: Push the Typst Universe branch
-    needs: github-release
-    runs-on: ubuntu-latest
-    if: ${{ vars.UNIVERSE_SUBMIT == 'true' }}
-    env:
-      PKG_NAME: syndicate
-      PKG_VER: ${{ needs.github-release.outputs.version }}
-      UPSTREAM_REPO: typst/packages
-      UNIVERSE_REPO: ${{ vars.UNIVERSE_REPO || format('github.com/{0}/packages', github.repository_owner) }}
-    steps:
-      - uses: actions/checkout@v7
-        with:
-          ref: ${{ inputs.tag || github.ref }}
-
-      - uses: taiki-e/install-action@v2
-        with:
-          tool: just
-
-      - name: Require UNIVERSE_TOKEN
-        env:
-          GH_TOKEN: ${{ secrets.UNIVERSE_TOKEN }}
-        run: |
-          if [ -z "$GH_TOKEN" ]; then
-            echo "::error::Missing UNIVERSE_TOKEN secret. Add a token with push access to ${UNIVERSE_REPO}. The token does not need access to ${UPSTREAM_REPO}."
-            exit 1
-          fi
-
-      - name: Resolve UNIVERSE_REPO
-        run: |
-          set -eu
-          repo="${UNIVERSE_REPO#https://}"
-          repo="${repo#http://}"
-          repo="${repo%/}"
-          repo="${repo%.git}"
-          case "$repo" in
-            */*/*) host="${repo%%/*}"; slug="${repo#*/}" ;;
-            *)     host="github.com";   slug="$repo" ;;
-          esac
-          case "$slug" in
-            */*/*) echo "::error::UNIVERSE_REPO must name one repository, got '$UNIVERSE_REPO'."; exit 1 ;;
-            */*)   ;;
-            *)     echo "::error::UNIVERSE_REPO must be owner/repo, got '$UNIVERSE_REPO'."; exit 1 ;;
-          esac
-          echo "UNIVERSE_HOST=$host" >> "$GITHUB_ENV"
-          echo "UNIVERSE_SLUG=$slug" >> "$GITHUB_ENV"
-
-      - name: Make the package
-        run: just package
-
-      # The image of the typst/packages bot: the same check, with nothing to build.
-      - name: Check the package as typst/packages does
-        run: |
-          mkdir -p "$HOME/.cache"
-          docker run --rm -v "$PWD/dist:/data/packages/preview" -v "$HOME/.cache:/cache" -e XDG_CACHE_HOME=/cache \
-            ghcr.io/typst/package-check:0.8.0 \
-            check "packages/preview/${PKG_NAME}/${PKG_VER}"
-
-      - name: Write the release notes
-        env:
-          VERSION: ${{ env.PKG_VER }}
-        run: |
-          awk -v heading="## $VERSION " '
-            /^## / { if (found) exit }
-            index($0, heading) == 1 { found = 1; next }
-            found
-          ' CHANGELOG.md > "$RUNNER_TEMP/notes.md"
-
-      - name: Push the submission branch to the fork
-        env:
-          GH_TOKEN: ${{ secrets.UNIVERSE_TOKEN }}
-          TAG: ${{ inputs.tag || github.ref_name }}
-        run: |
-          set -eu
-          ver="${PKG_VER}"
-          branch="${PKG_NAME}-${ver}"
-          fork_owner="${UNIVERSE_SLUG%%/*}"
-          staged="$GITHUB_WORKSPACE/dist/${PKG_NAME}/${ver}"
-
-          # The workflow does not sync the fork and does not open the pull request.
-          # A sync needs the `workflow` token scope, and the `typst` org refuses pull
-          # requests from a token. The branch starts at the last upstream commit that
-          # the fork has, so the pull request holds only this package.
-          if ! gh repo view "$UNIVERSE_SLUG" >/dev/null 2>&1; then
-            gh repo fork "$UPSTREAM_REPO" --clone=false --default-branch-only
-          fi
-          base="$(gh api "repos/${UPSTREAM_REPO}/compare/main...${fork_owner}:${UNIVERSE_SLUG#*/}:main" --jq .merge_base_commit.sha)"
-
-          git init --quiet "$RUNNER_TEMP/packages"
-          cd "$RUNNER_TEMP/packages"
-          git remote add fork "https://x-access-token:${GH_TOKEN}@${UNIVERSE_HOST}/${UNIVERSE_SLUG}.git"
-          git sparse-checkout set "packages/preview/${PKG_NAME}"
-          git fetch --quiet --depth 1 --filter=blob:none fork "$base"
-          git switch --quiet --create "$branch" FETCH_HEAD
-          if [ -d "packages/preview/${PKG_NAME}" ]; then kind=update; else kind=new; fi
-
-          rm -rf "packages/preview/${PKG_NAME}/${ver}"
-          mkdir -p "packages/preview/${PKG_NAME}"
-          cp -R "$staged" "packages/preview/${PKG_NAME}/${ver}"
-          login="$(gh api user --jq .login)"
-          git config user.name "$login"
-          git config user.email "$(gh api user --jq .id)+${login}@users.noreply.github.com"
-          git add "packages/preview/${PKG_NAME}/${ver}"
-          git commit --quiet --message "${PKG_NAME}:${ver}"
-          git push --quiet --force fork "HEAD:refs/heads/${branch}"
-
-          # The text of the pull request. An agent or the owner opens it by hand.
-          body="$RUNNER_TEMP/body.md"
-          if [ "$kind" = new ]; then
-            cat > "$body" <<EOF
-          I am submitting
-          - [x] a new package
-          - [ ] an update for a package
-
-          Description: syndicate encodes Typst values to XML and generates Atom feeds, RSS feeds and sitemaps. Websites and blogs that you make with Typst can use it to publish feeds and sitemaps. It is written in pure Typst. The manual is at $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/releases/download/$TAG/manual.pdf.
-
-          I have read and followed the submission guidelines and, in particular, I
-          - [x] selected [a name](https://github.com/typst/packages/blob/main/docs/manifest.md#naming-rules) that isn't the most obvious or canonical name for what the package does
-            - Explanation: Web feeds syndicate the content of a website. The name is a related term, not a descriptive name such as "feed", "rss" or "xml".
-          - [x] added a [\`typst.toml\`](https://github.com/typst/packages/blob/main/docs/manifest.md#package-metadata) file with all required keys
-          - [x] added a [\`README.md\`](https://github.com/typst/packages/blob/main/docs/documentation.md) with documentation for my package
-          - [x] have chosen [a license](https://github.com/typst/packages/blob/main/docs/licensing.md) and added a \`LICENSE\` file or linked one in my \`README.md\`
-          - [x] tested my package locally on my system and it worked
-          - [x] [\`exclude\`d](https://github.com/typst/packages/blob/main/docs/tips.md#what-to-commit-what-to-exclude) PDFs or README images, if any, but not the LICENSE
-          EOF
-          else
-            {
-              printf 'I am submitting\n- [ ] a new package\n- [x] an update for a package\n\nDescription:\n\n'
-              cat "$RUNNER_TEMP/notes.md"
-            } > "$body"
-          fi
-          {
-            echo "## Open the Typst Universe pull request"
-            echo
-            echo "The branch \`${branch}\` is on \`${UNIVERSE_SLUG}\` (${kind} package). Open the pull request by hand:"
-            echo
-            echo '```sh'
-            echo "gh pr create --repo ${UPSTREAM_REPO} --base main --head ${fork_owner}:${branch} --title '${PKG_NAME}:${ver}' --body-file body.md"
-            echo '```'
-            echo
-            echo "Or in the browser: https://${UNIVERSE_HOST}/${UPSTREAM_REPO}/compare/main...${fork_owner}:${branch}?expand=1"
-            echo
-            echo "<details open><summary>body.md</summary>"
-            echo
-            echo '```markdown'
-            cat "$body"
-            echo '```'
-            echo "</details>"
-          } >> "$GITHUB_STEP_SUMMARY"
-          echo "Pushed ${branch} to ${UNIVERSE_SLUG}. Open the pull request by hand (see the job summary)."
