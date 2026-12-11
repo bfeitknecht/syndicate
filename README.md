@@ -155,6 +155,10 @@ of attributes. It ignores attributes and children that are `none`.
 again. When you import `xml`, it hides the `xml()` reader of Typst. To use the reader, write
 `std.xml`.
 
+## Development
+
+See `CONTRIBUTING.md` in the [repository](https://github.com/bfeitknecht/syndicate) for the development tools and the release procedure.
+
 ## License
 
 [MIT](LICENSE). The idea for syndicate came from [exemel](https://github.com/wensimehrp/exemel) by Jeremy Gao.
