@@ -15,5 +15,5 @@ exclude = [
   "tests",
   ".typos.toml",
   "CONTRIBUTING.md",
-  "Justfile",
+  "justfile",
 ]
