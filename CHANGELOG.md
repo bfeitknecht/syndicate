@@ -1,8 +1,25 @@
 # Changelog
 
-## 0.1.0 (2026-11-11)
+All notable changes to this project will be documented in this file.
+
+The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
+and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+
+## [Unreleased]
+
+### Changed
+
+- The tools, recipes and CI are the same as in the other Typst packages of the owner.
+- `just spell` is now `just lint`, and `just manual` is now `just doc`. `just bump` writes a new
+  version. `just release` only tags and pushes. `just submit` pushes the package to the fork of
+  `typst/packages`.
+- The GitHub Release also contains the package archive.
+
+## [0.1.0] - 2026-11-11
 
 This is the first release. It needs Typst 0.15 or later.
+
+### Added
 
 - `xml.encode` encodes XML in pure Typst. It can encode trees of all depths. It keeps the order
   of attributes. It ignores attributes and children that are `none`, and it flattens nested
