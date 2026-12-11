@@ -2,39 +2,39 @@ name: CI
 
 on:
   push:
+    branches: [master]
   pull_request:
 
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
 jobs:
-  test:
-    name: Typst ${{ matrix.typst }}
+  check:
+    name: just check
     runs-on: ubuntu-latest
-    strategy:
-      fail-fast: false
-      matrix:
-        # The minimum version (`compiler` in typst.toml) and the latest release.
-        typst: ["0.15.0", "latest"]
     steps:
       - uses: actions/checkout@v7
+      - uses: cachix/install-nix-action@v32
+      - name: Run all checks with the tools of flake.lock
+        run: nix develop -c just check
+
+  minimum:
+    name: just test (minimum Typst)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: Read the minimum Typst version (compiler in typst.toml)
+        id: compiler
+        run: echo "version=$(sed -n 's/^compiler = "\(.*\)"/\1/p' typst.toml)" >> "$GITHUB_OUTPUT"
       - uses: typst-community/setup-typst@v5
         with:
-          typst-version: ${{ matrix.typst }}
+          typst-version: ${{ steps.compiler.outputs.version }}
       - uses: taiki-e/install-action@v2
         with:
           tool: just
-      - name: Run the tests
+      - name: Run the tests with Typst ${{ steps.compiler.outputs.version }}
         run: just test
-      - name: Check the typst eval procedure of the manual
-        run: typst eval --root . --in tests/atom.typ 'query(<out>).first().value' | jq -j . | cmp - tests/ref/atom.xml
-      - name: Compile the manual
-        run: just manual
-
-  lint:
-    name: Spelling
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v7
-      - uses: taiki-e/install-action@v2
-        with:
-          tool: just,typos
-      - name: Check the spelling
-        run: just spell
