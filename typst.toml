@@ -17,3 +17,7 @@ exclude = [
   "CONTRIBUTING.md",
   "justfile",
 ]
+
+# A leading `_` marks a private name. The rest of the name is kebab-case.
+[tool.package-check.lints]
+"src/kebab-case" = { allow.matches = ["_.*"] }

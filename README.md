@@ -63,7 +63,7 @@ these lines:
 **Bundle export** is the experimental output format of Typst 0.15 for more than one file. With
 bundle export, Typst writes the XML files together with your HTML pages:
 
-```typ
+```typ no-run
 #asset("feed.xml", feed)
 #asset("rss.xml", rss-feed)
 #asset("sitemap.xml", map)
