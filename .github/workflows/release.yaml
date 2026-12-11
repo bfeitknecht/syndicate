@@ -143,6 +143,14 @@ jobs:
       - name: Make the package
         run: just package
 
+      # The image of the typst/packages bot: the same check, with nothing to build.
+      - name: Check the package as typst/packages does
+        run: |
+          mkdir -p "$HOME/.cache"
+          docker run --rm -v "$PWD/dist:/data/packages/preview" -v "$HOME/.cache:/cache" -e XDG_CACHE_HOME=/cache \
+            ghcr.io/typst/package-check:0.8.0 \
+            check "packages/preview/${PKG_NAME}/${PKG_VER}"
+
       - name: Write the release notes
         env:
           VERSION: ${{ env.PKG_VER }}
