@@ -29,7 +29,6 @@ Run `just` to see the list of recipes.
 
 ## CI
 
-- `format.yaml` runs `nix fmt -- --ci`.
 - `ci.yaml` runs `just check` with the tools of `flake.lock`. It also runs `just test` with the
   minimum Typst version, the `compiler` field in `typst.toml`.
 - `release.yaml` runs on a tag `v<version>`. It runs `just check` and makes the package. It
