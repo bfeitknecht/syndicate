@@ -126,7 +126,9 @@
   }
   let link = _util.opt-text(link, field: "link")
   let guid = if guid == auto { link } else { _util.opt-text(guid, field: "guid") }
-  let permalink = if permalink != auto { permalink } else {
+  let permalink = if permalink != auto {
+    permalink
+  } else {
     guid != none and (guid.starts-with("http://") or guid.starts-with("https://"))
   }
   if enclosure != none {

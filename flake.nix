@@ -22,11 +22,11 @@
         pkgs.writeShellApplication {
           name = "treefmt";
           runtimeInputs = [
-            pkgs.typstyle
             pkgs.nixfmt
             pkgs.prettier
             pkgs.taplo
             pkgs.just
+            pkgs.typstyle
           ];
           text = ''exec ${pkgs.lib.getExe pkgs.treefmt} "$@"'';
         };
@@ -36,10 +36,10 @@
         default = pkgs.mkShellNoCC {
           packages = [
             (treefmt pkgs)
-            pkgs.typst
             pkgs.just
             pkgs.typos
-            # `just submit`
+            pkgs.typst
+            # `just publish`
             pkgs.gh
             # `just test`: the typst eval check of the manual
             pkgs.jq

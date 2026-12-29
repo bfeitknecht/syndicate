@@ -360,7 +360,9 @@
     for _ in range(4096) {
       if stack.at(-1).todo.len() == 0 {
         let frame = stack.pop()
-        let finished = if frame.node == none { frame.done } else {
+        let finished = if frame.node == none {
+          frame.done
+        } else {
           frame.node + (children: frame.done)
         }
         if stack.len() == 0 { return finished }

@@ -146,7 +146,9 @@
 #let has-time(dt) = dt.hour() != none
 
 /// Adds the time 00:00:00 to a date that has no time.
-#let with-time(dt) = if has-time(dt) { dt } else {
+#let with-time(dt) = if has-time(dt) {
+  dt
+} else {
   datetime(year: dt.year(), month: dt.month(), day: dt.day(), hour: 0, minute: 0, second: 0)
 }
 

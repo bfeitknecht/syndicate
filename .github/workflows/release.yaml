@@ -1,6 +1,6 @@
 # A tag v<version> (`just release`) starts this workflow. It checks the package as
 # typst/packages does and publishes the GitHub Release. It does not submit the package
-# to Typst Universe: `just submit` does that, and the pull request is opened by hand.
+# to Typst Universe: `just publish` does that, and the pull request is opened by hand.
 
 name: Release
 
@@ -47,7 +47,7 @@ jobs:
         run: nix develop -c just check
 
       - name: Make the package
-        run: nix develop -c just package
+        run: nix develop -c just build
 
       # The image of the typst/packages bot: the same check, with nothing to build. The
       # checker does not download packages. It reads the Typst cache that `just check` filled.
@@ -67,15 +67,17 @@ jobs:
         run: |
           set -eu
           mkdir release
-          nix develop -c just notes > release/notes.md
+          # The checkout can replace the annotated tag. Its message holds the notes.
+          git fetch --force --quiet origin "refs/tags/$TAG:refs/tags/$TAG"
+          git for-each-ref --format='%(contents:body)' "refs/tags/$TAG" > release/notes.md
           if [ ! -s release/notes.md ]; then
-            echo "::error::CHANGELOG.md has no notes for ${VERSION}."
+            echo "::error::The tag ${TAG} has no notes. Use just release."
             exit 1
           fi
           tar -czf "release/${NAME}-${VERSION}.tar.gz" -C "dist/preview/${NAME}/${VERSION}" .
           cp docs/manual.pdf release/
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: release
           path: release
@@ -87,7 +89,7 @@ jobs:
     permissions:
       contents: write
     steps:
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with:
           name: release
           path: release

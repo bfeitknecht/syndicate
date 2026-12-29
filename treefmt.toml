@@ -1,21 +1,25 @@
 # One formatter per file type. `nix fmt`, `just fmt`, CI and Zed (format on
 # save, .zed/settings.json) all run treefmt with this file: the same output.
-excludes = ["*.sops.*", "flake.lock", "*.pdf", "*.png", "*.svg", "LICENSE"]
+excludes = ["*.lock", "*.sops.*"]
 
 [formatter.nix]
 command = "nixfmt"
 includes = ["*.nix"]
 
-[formatter.typstyle]
-# typstyle reads no config file: the width lives here
-command = "typstyle"
-options = ["--inplace", "--line-width", "100"]
-includes = ["*.typ"]
-
 [formatter.prettier]
 command = "prettier"
 options = ["--write"]
-includes = ["*.md", "*.css", "*.json", "*.yaml"]
+includes = [
+  "*.md",
+  "*.css",
+  "*.html",
+  "*.js",
+  "*.ts",
+  "*.json",
+  "*.json5",
+  "*.yaml",
+  "*.yml",
+]
 
 [formatter.taplo]
 command = "taplo"
@@ -26,3 +30,9 @@ includes = ["*.toml"]
 command = "just"
 options = ["--fmt", "--justfile"]
 includes = ["justfile"]
+
+[formatter.typstyle]
+# typstyle reads no config file: the width lives here
+command = "typstyle"
+options = ["--inplace", "--line-width", "100"]
+includes = ["*.typ"]

@@ -147,17 +147,23 @@
     panic("entry \"" + title + "\" needs a `link` or `content` (RFC 4287, section 4.1.2)")
   }
   let published = _util.opt-datetime(published, field: "published")
-  let updated = if updated == auto { published } else {
+  let updated = if updated == auto {
+    published
+  } else {
     _util.opt-datetime(updated, field: "updated")
   }
   if updated == none {
     panic("entry \"" + title + "\" needs `updated` or `published`")
   }
-  let content-type = if content-type != auto { content-type } else if (
+  let content-type = if content-type != auto {
+    content-type
+  } else if (
     type(content) == _content-type
   ) {
     "text"
-  } else { "html" }
+  } else {
+    "html"
+  }
 
   _util.record("atom.entry", (
     title: title,

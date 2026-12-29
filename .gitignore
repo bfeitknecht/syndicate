@@ -1,2 +1,9 @@
+# Common
+.DS_Store
 .direnv/
-dist/
+.private/
+result
+result-*
+
+# This project
+/dist/

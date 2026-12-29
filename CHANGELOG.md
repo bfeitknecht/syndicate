@@ -10,9 +10,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - The tools, recipes and CI are the same as in the other Typst packages of the owner.
-- `just spell` is now `just lint`, and `just manual` is now `just doc`. `just bump` writes a new
-  version. `just release` only tags and pushes. `just submit` pushes the package to the fork of
-  `typst/packages`.
+- `just check` also finds spelling errors. `just manual` is now `just generate --manual`.
+  `just bump` writes the next version. `just release` only tags and pushes. `just publish` pushes
+  the package to the fork of `typst/packages`.
 - The GitHub Release also contains the package archive.
 
 ## [0.1.0] - 2026-11-11

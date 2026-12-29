@@ -1,3 +1,4 @@
+# The same gates as `just check`, with the tools of flake.lock.
 name: CI
 
 on:
@@ -14,27 +15,24 @@ permissions:
 
 jobs:
   check:
-    name: just check
     runs-on: ubuntu-26.04
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
       - uses: cachix/install-nix-action@f0447bf06aa65bf41cbcb8dc59be1676534b620c # v32
-      - name: Run all checks with the tools of flake.lock
-        run: nix develop -c just check
+      - run: nix develop -c just check
 
+  # The oldest Typst that typst.toml allows.
   minimum:
-    name: just test (minimum Typst)
     runs-on: ubuntu-26.04
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
       - name: Read the minimum Typst version (compiler in typst.toml)
         id: compiler
         run: echo "version=$(sed -n 's/^compiler = "\(.*\)"/\1/p' typst.toml)" >> "$GITHUB_OUTPUT"
-      - uses: typst-community/setup-typst@v5
+      - uses: typst-community/setup-typst@fbac17edf51dfb2f55acc53e0519c58fc4c9f597 # v5
         with:
           typst-version: ${{ steps.compiler.outputs.version }}
-      - uses: taiki-e/install-action@v2
+      - uses: taiki-e/install-action@fe39cc19c8f6b1bc171c48a13a5da942d7cdecbd # v2
         with:
           tool: just
-      - name: Run the tests with Typst ${{ steps.compiler.outputs.version }}
-        run: just test
+      - run: just test
